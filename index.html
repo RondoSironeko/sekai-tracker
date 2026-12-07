@@ -195,15 +195,33 @@ const $=id=>document.getElementById(id);
 const safeParse=(v,fallback)=>{try{return v?JSON.parse(v):fallback}catch{return fallback}};
 function loadLocal(){
  songs=safeParse(localStorage.getItem(KEYS.songs),[]);
- records=safeParse(localStorage.getItem(KEYS.records),{});
- myLists=safeParse(localStorage.getItem(KEYS.lists),[]);
+ records=sanitizeRecords(safeParse(localStorage.getItem(KEYS.records),{}));
+ myLists=sanitizeLists(safeParse(localStorage.getItem(KEYS.lists),[]));
+ if(!Array.isArray(songs))songs=[];
  updatedAt=localStorage.getItem(KEYS.updated);
 }
+function sanitizeRecords(v){
+ const out={};
+ if(!v||typeof v!=="object"||Array.isArray(v))return out;
+ Object.keys(v).forEach(k=>{const n=Number(v[k]);if(Number.isInteger(n)&&n>=1&&n<=3)out[k]=n});
+ return out;
+}
+function sanitizeLists(v){
+ if(!Array.isArray(v))return [];
+ return v.filter(l=>l&&typeof l==="object").map(l=>({
+  ...l,
+  id:String(l.id??(crypto.randomUUID?crypto.randomUUID():Date.now()+"_"+Math.random())),
+  name:String(l.name??"名称未設定"),
+  songIds:Array.isArray(l.songIds)?l.songIds.map(Number).filter(Number.isFinite):[]
+ }));
+}
 function saveLocal(){
- localStorage.setItem(KEYS.songs,JSON.stringify(songs));
- localStorage.setItem(KEYS.records,JSON.stringify(records));
- localStorage.setItem(KEYS.lists,JSON.stringify(myLists));
- if(updatedAt)localStorage.setItem(KEYS.updated,updatedAt);
+ try{
+  localStorage.setItem(KEYS.songs,JSON.stringify(songs));
+  localStorage.setItem(KEYS.records,JSON.stringify(records));
+  localStorage.setItem(KEYS.lists,JSON.stringify(myLists));
+  if(updatedAt)localStorage.setItem(KEYS.updated,updatedAt);
+ }catch(e){console.error(e);notice("ローカルストレージへの保存に失敗したよ。空き容量やブラウザの設定を確認してね。",true)}
 }
 function notice(msg,error=false){$("notice").textContent=msg;$("notice").classList.toggle("error",error);$("notice").classList.remove("hidden")}
 function dateText(v){
@@ -292,7 +310,7 @@ function renderSongs(){
  $("songList").innerHTML=arr.slice(0,300).map(s=>{
   const charts=getCharts(s).sort((a,b)=>DIFFS.indexOf(a.difficulty)-DIFFS.indexOf(b.difficulty));
   const isIn=myLists.filter(l=>(l.songIds||[]).includes(s.id)).length;
-  return `<article class="song"><div class="song-head"><div style="position:relative;padding-left:88px;min-height:76px"><img src="https://storage.exmeaning.com/sekai-jp-assets/music/jacket/jacket_s_${String(s.id).padStart(3,"0")}/jacket_s_${String(s.id).padStart(3,"0")}.png" alt="" loading="lazy" onerror="this.style.display='none'" style="position:absolute;left:0;top:0;width:76px;height:76px;object-fit:cover;border-radius:10px"><div class="song-title">${esc(s.title)}</div><div class="song-meta">作曲：${esc(s.artist||"情報なし")} · 追加日 ${dateText(s.addedAt)}</div></div><div class="song-controls"><label class="song-select"><input type="checkbox" class="song-select-check" data-id="${s.id}" ${selectedSongIds.has(s.id)?"checked":""}> 選択</label><span class="pill">ID ${s.id}</span><button class="ghost add-to-list" data-id="${s.id}">☆ リストに追加${isIn?` (${isIn})`:""}</button></div></div><div class="charts">${charts.map(c=>{const st=getRecord(s.id,c.difficulty);return `<div class="chart"><div class="left"><b>${LABELS[c.difficulty]}</b><span class="lv">Lv.${c.level}</span><span class="tag ${statusClass(st)}">${statusName(st)}</span></div><select aria-label="${esc(s.title)} ${LABELS[c.difficulty]} status" data-song="${s.id}" data-diff="${c.difficulty}"><option value="0" ${st===0?"selected":""}>未クリア</option><option value="1" ${st===1?"selected":""}>CLEAR</option><option value="2" ${st===2?"selected":""}>FULL COMBO</option><option value="3" ${st===3?"selected":""}>ALL PERFECT</option></select></div>`}).join("")}</div></article>`;
+  return `<article class="song"><div class="song-head"><div style="position:relative;padding-left:88px;min-height:76px"><img src="https://storage.exmeaning.com/sekai-jp-assets/music/jacket/jacket_s_${esc(encodeURIComponent(String(s.id).padStart(3,"0")))}/jacket_s_${esc(encodeURIComponent(String(s.id).padStart(3,"0")))}.png" alt="" loading="lazy" onerror="this.style.display='none'" style="position:absolute;left:0;top:0;width:76px;height:76px;object-fit:cover;border-radius:10px"><div class="song-title">${esc(s.title)}</div><div class="song-meta">作曲：${esc(s.artist||"情報なし")} · 追加日 ${dateText(s.addedAt)}</div></div><div class="song-controls"><label class="song-select"><input type="checkbox" class="song-select-check" data-id="${esc(s.id)}" ${selectedSongIds.has(s.id)?"checked":""}> 選択</label><span class="pill">ID ${esc(s.id)}</span><button class="ghost add-to-list" data-id="${esc(s.id)}">☆ リストに追加${isIn?` (${isIn})`:""}</button></div></div><div class="charts">${charts.map(c=>{const st=getRecord(s.id,c.difficulty);return `<div class="chart"><div class="left"><b>${LABELS[c.difficulty]}</b><span class="lv">Lv.${c.level}</span><span class="tag ${statusClass(st)}">${statusName(st)}</span></div><select aria-label="${esc(s.title)} ${LABELS[c.difficulty]} status" data-song="${esc(s.id)}" data-diff="${c.difficulty}"><option value="0" ${st===0?"selected":""}>未クリア</option><option value="1" ${st===1?"selected":""}>CLEAR</option><option value="2" ${st===2?"selected":""}>FULL COMBO</option><option value="3" ${st===3?"selected":""}>ALL PERFECT</option></select></div>`}).join("")}</div></article>`;
  }).join("")+(arr.length>300?'<div class="panel muted">表示は先頭300曲まで。検索条件を追加して絞り込んでね。</div>':"");
  $("songList").querySelectorAll("select[data-song]").forEach(el=>el.addEventListener("change",()=>setRecord(el.dataset.song,el.dataset.diff,el.value)));
  $("songList").querySelectorAll(".add-to-list").forEach(el=>el.addEventListener("click",()=>addSongToList(+el.dataset.id)));
@@ -308,7 +326,7 @@ function renderMyLists(){
  updateBulkTargetOptions();
  if(!myLists.length){$("myListContent").className="empty";$("myListContent").textContent="まだマイリストがないよ。「リストを作成」から始めよう。";return}
  $("myListContent").className="";
- const active=myLists.find(l=>l.id===activeListId)||myLists[0];activeListId=active.id; const items=songs.filter(s=>(active.songIds||[]).includes(s.id));
+ const active=myLists.find(l=>String(l.id)===String(activeListId))||myLists[0];activeListId=active.id; const items=songs.filter(s=>(active.songIds||[]).includes(s.id));
  const listCharts=items.flatMap(s=>
   getCharts(s).map(c=>({
    status:getRecord(s.id,c.difficulty)
@@ -318,7 +336,7 @@ function renderMyLists(){
  const clear=listCharts.filter(x=>x.status>=1).length;
  const fc=listCharts.filter(x=>x.status>=2).length;
  const ap=listCharts.filter(x=>x.status>=3).length;
- $("myListContent").innerHTML=`<div class="field" style="max-width:360px;margin-bottom:14px"><label>表示するマイリスト</label><select id="activeList">${myLists.map(l=>`<option value="${l.id}" ${l.id===active.id?"selected":""}>${esc(l.name)} (${(l.songIds||[]).length})</option>`).join("")}</select></div><div class="section-title list-header"><h2>${esc(active.name)}</h2><div class="list-progress">
+ $("myListContent").innerHTML=`<div class="field" style="max-width:360px;margin-bottom:14px"><label>表示するマイリスト</label><select id="activeList">${myLists.map(l=>`<option value="${esc(l.id)}" ${String(l.id)===String(active.id)?"selected":""}>${esc(l.name)} (${(l.songIds||[]).length})</option>`).join("")}</select></div><div class="section-title list-header"><h2>${esc(active.name)}</h2><div class="list-progress">
  <div class="list-progress-heading">
   <b>達成状況</b>
   <span>${clear} / ${total} 譜面CLEAR</span>
@@ -334,17 +352,17 @@ function renderMyLists(){
    <small>${total?(value/total*100).toFixed(1):"0.0"}%</small>
   </div>
  `).join("")}
-</div><div class="song-controls"><button id="renameList">名前変更</button><button id="deleteList" class="ghost">削除</button></div></div>${items.length?`<div class="list">${items.map(s=>`<div class="list-row"><span><b>${esc(s.title)}</b><small class="muted"> · ${esc(s.artist||"")}</small></span><button class="remove-from-list" data-id="${s.id}">外す</button></div>`).join("")}</div>`:'<div class="empty">このリストは空だよ。楽曲一覧から曲を追加してね。</div>'}`;
+</div><div class="song-controls"><button id="renameList">名前変更</button><button id="deleteList" class="ghost">削除</button></div></div>${items.length?`<div class="list">${items.map(s=>`<div class="list-row"><span><b>${esc(s.title)}</b><small class="muted"> · ${esc(s.artist||"")}</small></span><button class="remove-from-list" data-id="${esc(s.id)}">外す</button></div>`).join("")}</div>`:'<div class="empty">このリストは空だよ。楽曲一覧から曲を追加してね。</div>'}`;
  $("activeList").addEventListener("change",e=>{activeListId=e.target.value;renderMyLists()});
  $("renameList").addEventListener("click",()=>{const n=prompt("新しいリスト名",active.name);if(n&&n.trim()){active.name=n.trim();saveLocal();renderMyLists()}});
  $("deleteList").addEventListener("click",()=>{if(confirm(`「${active.name}」を削除する？`)){myLists=myLists.filter(l=>l.id!==active.id);activeListId=myLists[0]?.id||null;saveLocal();renderMyLists();renderSongs()}});
- document.querySelectorAll(".remove-from-list").forEach(b=>b.addEventListener("click",()=>{active.songIds=active.songIds.filter(id=>id!==+b.dataset.id);saveLocal();renderMyLists();renderSongs()}));
+ document.querySelectorAll(".remove-from-list").forEach(b=>b.addEventListener("click",()=>{active.songIds=(active.songIds||[]).filter(id=>Number(id)!==+b.dataset.id);saveLocal();renderMyLists();renderSongs()}));
 }
 function addSongToList(id){
  if(!myLists.length){notice("先に「マイリスト」タブでリストを作成してね。");return}
  const choice=prompt("追加先の番号を入力：\n"+myLists.map((l,i)=>`${i+1}. ${l.name}`).join("\n"),"1");
  const idx=Number(choice)-1;if(!Number.isInteger(idx)||!myLists[idx])return;
- const list=myLists[idx];if(!list.songIds.includes(id))list.songIds.push(id);
+ const list=myLists[idx];if(!Array.isArray(list.songIds))list.songIds=[];if(!list.songIds.includes(id))list.songIds.push(id);
  saveLocal();notice(`「${list.name}」に追加したよ。`);renderSongs();
 }
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -384,10 +402,10 @@ async function refreshData(){
 function exportData(){
  const data={app:"SEKAI TRACKER",version:1,exportedAt:new Date().toISOString(),records,myLists};
  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
- const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="sekai-tracker-backup.json";a.click();URL.revokeObjectURL(url);
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="sekai-tracker-backup.json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function importData(file){
- const reader=new FileReader();reader.onload=()=>{try{const d=JSON.parse(reader.result);if(!d||typeof d!=="object"||!d.records)throw new Error("形式が違います");if(!confirm("現在のプレイ記録・マイリストを読み込んだ内容で置き換える？"))return;records=d.records||{};myLists=Array.isArray(d.myLists)?d.myLists:[];activeListId=myLists[0]?.id||null;saveLocal();renderAll();notice("バックアップを読み込んだよ。")}catch(e){alert("読み込みに失敗："+e.message)}};reader.readAsText(file)}
+ const reader=new FileReader();reader.onload=()=>{try{const d=JSON.parse(reader.result);if(!d||typeof d!=="object"||!d.records)throw new Error("形式が違います");if(!confirm("現在のプレイ記録・マイリストを読み込んだ内容で置き換える？"))return;records=sanitizeRecords(d.records);myLists=sanitizeLists(d.myLists);activeListId=myLists[0]?.id||null;saveLocal();renderAll();notice("バックアップを読み込んだよ。")}catch(e){alert("読み込みに失敗："+e.message)}};reader.readAsText(file)}
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(v=>v.classList.toggle("hidden",v.id!==b.dataset.tab));}));
 ["search","difficulty","minLevel","maxLevel","clearFilter","fcFilter","apFilter"].forEach(id=>$(id).addEventListener(id==="search"?"input":"change",renderSongs));
 $("refreshBtn").addEventListener("click",refreshData);$("exportBtn").addEventListener("click",exportData);$("importBtn").addEventListener("click",()=>$("fileInput").click());$("fileInput").addEventListener("change",e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value=""});
