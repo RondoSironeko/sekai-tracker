@@ -26,6 +26,26 @@ button,input,select{font:inherit}button{cursor:pointer;border:1px solid var(--li
  max-width:520px;
  margin:0 auto;
 }
+ .list-header{
+ display:grid;
+ grid-template-columns:minmax(0,1fr) auto;
+ align-items:center;
+ gap:16px;
+}
+
+.list-header .list-progress{
+ grid-column:1 / -1;
+ width:100%;
+ max-width:600px;
+ justify-self:center;
+ box-sizing:border-box;
+ margin:8px auto 16px;
+}
+
+.list-header .song-controls{
+ grid-column:1 / -1;
+ justify-self:end;
+}
 .list-progress-heading{
  display:flex;
  justify-content:space-between;
@@ -298,7 +318,7 @@ function renderMyLists(){
  const clear=listCharts.filter(x=>x.status>=1).length;
  const fc=listCharts.filter(x=>x.status>=2).length;
  const ap=listCharts.filter(x=>x.status>=3).length;
- $("myListContent").innerHTML=`<div class="field" style="max-width:360px;margin-bottom:14px"><label>表示するマイリスト</label><select id="activeList">${myLists.map(l=>`<option value="${l.id}" ${l.id===active.id?"selected":""}>${esc(l.name)} (${(l.songIds||[]).length})</option>`).join("")}</select></div><div class="section-title"><h2>${esc(active.name)}</h2><div class="list-progress">
+ $("myListContent").innerHTML=`<div class="field" style="max-width:360px;margin-bottom:14px"><label>表示するマイリスト</label><select id="activeList">${myLists.map(l=>`<option value="${l.id}" ${l.id===active.id?"selected":""}>${esc(l.name)} (${(l.songIds||[]).length})</option>`).join("")}</select></div><div class="section-title list-header"><h2>${esc(active.name)}</h2><div class="list-progress">
  <div class="list-progress-heading">
   <b>達成状況</b>
   <span>${clear} / ${total} 譜面CLEAR</span>
