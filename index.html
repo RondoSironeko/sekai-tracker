@@ -16,6 +16,16 @@ button,input,select{font:inherit}button{cursor:pointer;border:1px solid var(--li
  border:1px solid var(--line);
  border-radius:12px;
 }
+ .section-title:has(.list-progress){
+ flex-wrap:wrap;
+}
+
+.section-title .list-progress{
+ flex:1 1 420px;
+ min-width:280px;
+ max-width:520px;
+ margin:0 auto;
+}
 .list-progress-heading{
  display:flex;
  justify-content:space-between;
