@@ -278,8 +278,8 @@ function renderMyLists(){
  updateBulkTargetOptions();
  if(!myLists.length){$("myListContent").className="empty";$("myListContent").textContent="まだマイリストがないよ。「リストを作成」から始めよう。";return}
  $("myListContent").className="";
- const active=myLists.find(l=>l.id===activeListId)||myLists[0];activeListId=active.id;
- const items= const listCharts=items.flatMap(s=>
+ const active=myLists.find(l=>l.id===activeListId)||myLists[0];activeListId=active.id; const items=songs.filter(s=>(active.songIds||[]).includes(s.id));
+ const listCharts=items.flatMap(s=>
   getCharts(s).map(c=>({
    status:getRecord(s.id,c.difficulty)
   }))
@@ -287,7 +287,7 @@ function renderMyLists(){
  const total=listCharts.length;
  const clear=listCharts.filter(x=>x.status>=1).length;
  const fc=listCharts.filter(x=>x.status>=2).length;
- const ap=listCharts.filter(x=>x.status>=3).length;songs.filter(s=>(active.songIds||[]).includes(s.id));
+ const ap=listCharts.filter(x=>x.status>=3).length;
  $("myListContent").innerHTML=`<div class="field" style="max-width:360px;margin-bottom:14px"><label>表示するマイリスト</label><select id="activeList">${myLists.map(l=>`<option value="${l.id}" ${l.id===active.id?"selected":""}>${esc(l.name)} (${(l.songIds||[]).length})</option>`).join("")}</select></div><div class="section-title"><h2>${esc(active.name)}</h2><div class="list-progress">
  <div class="list-progress-heading">
   <b>達成状況</b>
